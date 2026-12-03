@@ -1,0 +1,138 @@
+name: Check an ungoogled-chromium rebase
+on:
+  workflow_call:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Upstream tag to recheck. Leave empty for the latest tag.'
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: upstream-rebase
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  upstream:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+    outputs:
+      version: ${{ steps.select.outputs.version }}
+    steps:
+      - id: select
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED: ${{ inputs.version }}
+        run: |
+          core=ungoogled-software/ungoogled-chromium
+          portable=ungoogled-software/ungoogled-chromium-portablelinux
+          if [[ -n "$REQUESTED" ]]; then
+            version=$REQUESTED
+          else
+            version=$(gh api "repos/$core/tags?per_page=100" \
+              --jq 'map(.name | select(test("^[0-9]+(\\.[0-9]+){3}-[0-9]+$"))) | first // empty')
+            [[ -n "$version" ]]
+          fi
+          [[ "$version" =~ ^[0-9]+(\.[0-9]+){3}-[0-9]+$ ]]
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            # A build already requested for this version can be rerun manually.
+            runs=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow build-linux.yml \
+              --event workflow_dispatch --limit 100 --json displayTitle)
+            if jq -e --arg title "Build $version" 'any(.[]; .displayTitle == $title)' <<< "$runs" >/dev/null; then
+              exit 0
+            fi
+            # Portable Linux sometimes tags later than core. Check again next run.
+            portable_tags=$(gh api "repos/$portable/tags?per_page=100" --jq '.[].name')
+            if ! grep -Fxq "$version" <<< "$portable_tags"; then
+              echo "Waiting for Portable Linux tag $version."
+              exit 0
+            fi
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  check:
+    needs: upstream
+    if: needs.upstream.outputs.version != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      status: ${{ steps.patches.outputs.status }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - id: patches
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.upstream.outputs.version }}
+        run: |
+          status=0
+          scripts/build.sh check "$VERSION" > rebase.log 2>&1 || status=$?
+          cat rebase.log
+          case "$status" in
+            0) echo 'status=clean' >> "$GITHUB_OUTPUT" ;;
+            3) echo 'status=conflict' >> "$GITHUB_OUTPUT" ;;
+            *) exit "$status" ;;
+          esac
+      - if: steps.patches.outputs.status == 'conflict'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: rebase-conflict
+          path: rebase.log
+          retention-days: 7
+          if-no-files-found: error
+          overwrite: true
+
+  build:
+    needs: [upstream, check]
+    if: needs.check.outputs.status == 'clean'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.upstream.outputs.version }}
+          REF: ${{ github.ref_name }}
+        run: gh workflow run build-linux.yml --repo "$GITHUB_REPOSITORY" --ref "$REF" -f "version=$VERSION"
+
+  issue:
+    needs: [upstream, check]
+    if: needs.check.outputs.status == 'conflict'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      issues: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: rebase-conflict
+      - name: File patch conflicts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.upstream.outputs.version }}
+        run: |
+          title="Rebase $VERSION: patch conflicts"
+          issues=$(gh issue list --repo "$GITHUB_REPOSITORY" --state all --limit 100 \
+            --search "$VERSION in:title" --json title)
+          if jq -e --arg title "$title" 'any(.[]; .title == $title)' <<< "$issues" >/dev/null; then
+            exit 0
+          fi
+          {
+            printf 'Patch application failed for %s.\n\n' "$VERSION"
+            printf '[Full check log](%s/%s/actions/runs/%s)\n\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID"
+            printf '    %s\n' 'Patch diagnostics'
+            # The log artifact keeps the full output. Fit the failure tail in the issue body.
+            tail -c 46000 rebase.log | sed 's/^/    /'
+          } > issue-body.txt
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body-file issue-body.txt

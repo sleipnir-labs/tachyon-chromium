@@ -1,0 +1,34 @@
+# Use 4 DIP corners in the native and WebUI omnibox popup frames.
+--- a/chrome/browser/ui/views/chrome_layout_provider.cc
++++ b/chrome/browser/ui/views/chrome_layout_provider.cc
+@@ -339,7 +339,7 @@
+            views::ShapeSysTokens::kMediumSmall},
+           {kActionAppMenuBlockEntryCornerRadius,
+            views::ShapeSysTokens::kMediumSmall},
+-          {kOmniboxExpandedRadius, views::ShapeSysTokens::kMedium},
++          {kOmniboxExpandedRadius, views::ShapeSysTokens::kXSmall},
+       });
+   const auto it = shape_token_map.find(id);
+   return it == shape_token_map.end() ? views::ShapeSysTokens::kDefault
+--- a/chrome/browser/resources/omnibox_popup/full/omnibox_popup_searchbox.css
++++ b/chrome/browser/resources/omnibox_popup/full/omnibox_popup_searchbox.css
+@@ -93,7 +93,7 @@
+   --cr-searchbox-icon-left-position: calc(
+       16px - var(--alignment-inset-horizontal));
+   --cr-searchbox-icon-right-position: 10px;
+-  --cr-searchbox-border-radius: 16px;
++  --cr-searchbox-border-radius: 4px;
+   --cr-searchbox-width: 100%;
+   height: auto;
+ }
+--- a/chrome/browser/resources/omnibox_popup/aim/omnibox_composebox.css
++++ b/chrome/browser/resources/omnibox_popup/aim/omnibox_composebox.css
+@@ -44,7 +44,7 @@
+   --color-file-chip-remove-button-fill: var(--color-omnibox-results-icon);
+   --cr-composebox-cancel-button-top: 5px;
+   --cr-composebox-custom-font-size: var(--omnibox-font-size);
+-  --cr-composebox-expanded-border-radius: 16px;
++  --cr-composebox-expanded-border-radius: 4px;
+   --cr-composebox-input-placeholder-font-size: var(--omnibox-font-size);
+   --cr-composebox-match-height: 40px;
+   --cr-composebox-match-icon-container-padding-inline-start: 20px;

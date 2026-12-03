@@ -1,0 +1,241 @@
+# Free public-repo Linux build. Prepare the patched Chromium source, tools and
+# GN output once, then save the build tree and builder image as run artifacts.
+# Each fresh runner restores the tree at the same container path. Ninja gets
+# 260 minutes plus time to stop gracefully, leaving time to move checkpoints
+# within the 6-hour GitHub-hosted job limit. Only a timeout advances to
+# another slice. The first successful slice goes to packaging and release.
+#
+# The compressed checkpoints contain Ninja's state, generated files and
+# compiled objects. They are split into 1 GiB files and kept for 7 days.
+# A compiler cache alone is insufficient to restore that state, and the
+# default 10 GB Actions cache is shared with other runs.
+#
+# ubuntu-latest has 4 vCPUs, 16 GB RAM and 14 GB documented SSD storage.
+# Removing preinstalled SDKs helps, but source, Docker, objects and archive
+# staging still need to coexist. Disk exhaustion, large links, slow artifact
+# transfers, quota or expiration, or completion beyond ten slices can stop a
+# build. Use scripts/local-build.sh when the hosted runner cannot finish.
+name: Build Tachyon Linux
+run-name: ${{ inputs.version && format('Build {0}', inputs.version) || 'Check upstream tags' }}
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Matching ungoogled-chromium and Portable Linux tag'
+        required: true
+        type: string
+        default: '158.0.8127.88-1'
+  schedule:
+    - cron: '37 5 * * *'
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  upstream:
+    if: github.event_name == 'schedule'
+    permissions:
+      contents: read
+      actions: write
+      issues: write
+    uses: ./.github/workflows/rebase.yml
+
+  prepare:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: scripts/ci-checkpoint.sh free-disk
+      - run: scripts/build.sh image "$VERSION"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: |
+          mkdir -p .checkpoint
+          docker save "tachyon-builder:$VERSION" | zstd -q -T2 -3 -o .checkpoint/image.tar.zst
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: builder-image
+          path: .checkpoint/image.tar.zst
+          include-hidden-files: true
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+          overwrite: true
+      - run: rm .checkpoint/image.tar.zst
+      - run: scripts/build.sh prepare "$VERSION"
+      - run: scripts/ci-checkpoint.sh save
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: tree-00
+          path: .checkpoint/tree/
+          include-hidden-files: true
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+          overwrite: true
+
+  slice_01:
+    needs: prepare
+    uses: ./.github/workflows/build-slice.yml
+    with:
+      version: ${{ inputs.version }}
+      from: tree-00
+      to: tree-01
+
+  slice_02:
+    needs: slice_01
+    if: needs.slice_01.outputs.status == 'continue'
+    uses: ./.github/workflows/build-slice.yml
+    with:
+      version: ${{ inputs.version }}
+      from: tree-01
+      to: tree-02
+
+  slice_03:
+    needs: slice_02
+    if: needs.slice_02.outputs.status == 'continue'
+    uses: ./.github/workflows/build-slice.yml
+    with:
+      version: ${{ inputs.version }}
+      from: tree-02
+      to: tree-03
+
+  slice_04:
+    needs: slice_03
+    if: needs.slice_03.outputs.status == 'continue'
+    uses: ./.github/workflows/build-slice.yml
+    with:
+      version: ${{ inputs.version }}
+      from: tree-03
+      to: tree-04
+
+  slice_05:
+    needs: slice_04
+    if: needs.slice_04.outputs.status == 'continue'
+    uses: ./.github/workflows/build-slice.yml
+    with:
+      version: ${{ inputs.version }}
+      from: tree-04
+      to: tree-05
+
+  slice_06:
+    needs: slice_05
+    if: needs.slice_05.outputs.status == 'continue'
+    uses: ./.github/workflows/build-slice.yml
+    with:
+      version: ${{ inputs.version }}
+      from: tree-05
+      to: tree-06
+
+  slice_07:
+    needs: slice_06
+    if: needs.slice_06.outputs.status == 'continue'
+    uses: ./.github/workflows/build-slice.yml
+    with:
+      version: ${{ inputs.version }}
+      from: tree-06
+      to: tree-07
+
+  slice_08:
+    needs: slice_07
+    if: needs.slice_07.outputs.status == 'continue'
+    uses: ./.github/workflows/build-slice.yml
+    with:
+      version: ${{ inputs.version }}
+      from: tree-07
+      to: tree-08
+
+  slice_09:
+    needs: slice_08
+    if: needs.slice_08.outputs.status == 'continue'
+    uses: ./.github/workflows/build-slice.yml
+    with:
+      version: ${{ inputs.version }}
+      from: tree-08
+      to: tree-09
+
+  slice_10:
+    needs: slice_09
+    if: needs.slice_09.outputs.status == 'continue'
+    uses: ./.github/workflows/build-slice.yml
+    with:
+      version: ${{ inputs.version }}
+      from: tree-09
+      to: tree-10
+      last: true
+
+  package:
+    needs: [slice_01, slice_02, slice_03, slice_04, slice_05, slice_06, slice_07, slice_08, slice_09, slice_10]
+    if: ${{ !cancelled() && !failure() && contains(needs.*.outputs.status, 'complete') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: scripts/ci-checkpoint.sh free-disk
+      - id: checkpoint
+        env:
+          SLICE_RESULTS: ${{ toJSON(needs) }}
+        run: |
+          completed=$(jq -er 'to_entries[] | select(.value.outputs.status == "complete") | .key' <<< "$SLICE_RESULTS")
+          echo "name=tree-${completed#slice_}" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: ${{ steps.checkpoint.outputs.name }}
+          path: .checkpoint/tree
+      - run: scripts/ci-checkpoint.sh restore
+      - run: scripts/build.sh package "$VERSION"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: tachyon-linux
+          path: dist/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+
+  release:
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    concurrency:
+      group: release-${{ inputs.version }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: tachyon-linux
+          path: dist
+      - name: Publish tarball and SHA-256
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+(\.[0-9]+){3}-[0-9]+$ ]]
+          cd dist
+          shopt -s nullglob
+          tarballs=(tachyon-browser-*-x86_64_linux.tar.xz)
+          [[ ${#tarballs[@]} -eq 1 ]]
+          tarball=${tarballs[0]}
+          checksum="$tarball.sha256"
+          [[ $(stat -c %s "$tarball") -lt 2147483648 ]]
+          sha256sum --check --strict "$checksum"
+          if ! gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"               --draft --title "Tachyon $VERSION" --notes "Linux x86_64 build of ungoogled-chromium $VERSION."
+          fi
+          gh release upload "$VERSION" "$tarball" "$checksum" --repo "$GITHUB_REPOSITORY" --clobber
+          gh release edit "$VERSION" --repo "$GITHUB_REPOSITORY" --draft=false

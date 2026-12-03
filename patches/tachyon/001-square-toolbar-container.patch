@@ -1,0 +1,9 @@
+# Use 4 DIP corners for the toolbar and main background region.
+--- a/chrome/browser/ui/layout_constants.cc
++++ b/chrome/browser/ui/layout_constants.cc
+@@ -158,4 +158,5 @@
+     case LayoutConstant::kMainBackgroundRegionCornerRadius:
+     case LayoutConstant::kToolbarCornerRadius:
++      return 4;
+     case LayoutConstant::kVerticalTabCornerRadius:
+       return 8;

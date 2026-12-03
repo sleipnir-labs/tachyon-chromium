@@ -1,0 +1,23 @@
+# Use 4 DIP corners for the native and full WebUI address bars.
+--- a/chrome/browser/ui/views/location_bar/location_bar_view.cc
++++ b/chrome/browser/ui/views/location_bar/location_bar_view.cc
+@@ -534,7 +534,7 @@
+ // static
+ int LocationBarView::ComputeBorderRadius(gfx::Size size) {
+   return ChromeLayoutProvider::Get()->GetCornerRadiusMetric(
+-      views::Emphasis::kMaximum, size);
++      views::Emphasis::kMedium, size);
+ }
+ 
+ // static
+--- a/chrome/browser/resources/omnibox_popup/full/omnibox_popup_searchbox.css
++++ b/chrome/browser/resources/omnibox_popup/full/omnibox_popup_searchbox.css
+@@ -11,7 +11,7 @@
+ 
+ :host {
+   --cr-searchbox-icon-top-position: 0;
+-  --cr-searchbox-border-radius: calc(0.5 * var(--cr-searchbox-height));
++  --cr-searchbox-border-radius: 4px;
+   --cr-searchbox-font-size: var(--omnibox-primary-font-size);
+   --cr-searchbox-height: var(--location-bar-height);
+   --cr-searchbox-icon-size-in-searchbox: var(--location-bar-icon-size);

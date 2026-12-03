@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="512" height="512">
+<!-- Tachyon Browser: the orange ball from the app mark, one black diagonal through it. -->
+<defs><clipPath id="ball"><circle cx="60" cy="60" r="54"/></clipPath></defs>
+<circle cx="60" cy="60" r="54" fill="#DE6829"/>
+<path d="M14 106L106 14" stroke="#09090A" stroke-width="11" clip-path="url(#ball)"/>
+</svg>

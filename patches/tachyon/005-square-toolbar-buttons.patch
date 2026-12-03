@@ -1,0 +1,71 @@
+# Use 4 DIP toolbar button corners while preserving label spacing.
+--- a/chrome/browser/ui/views/toolbar/toolbar_button.cc
++++ b/chrome/browser/ui/views/toolbar/toolbar_button.cc
+@@ -166,7 +166,7 @@
+ 
+ int ToolbarButton::GetRoundedCornerRadius() const {
+   return ChromeLayoutProvider::Get()->GetCornerRadiusMetric(
+-      views::Emphasis::kMaximum, GetTargetSize());
++      views::Emphasis::kMedium, GetTargetSize());
+ }
+ 
+ float ToolbarButton::GetCornerRadiusFor(ToolbarButton::Edge edge) const {
+@@ -237,9 +237,8 @@
+     SetBorder(views::CreateEmptyBorder(target_insets));
+   }
+ 
+-  // Update spacing on the outer-side of the label to match the current
+-  // highlight radius.
+-  SetLabelSideSpacing(highlight_radius / 2);
++  // Preserve the spacing from the original pill geometry.
++  SetLabelSideSpacing(std::min(target_size.width(), target_size.height()) / 4);
+ }
+ 
+ SkColor ToolbarButton::GetForegroundColor(ButtonState state) const {
+--- a/chrome/browser/ui/views/toolbar/toolbar_chip_button.cc
++++ b/chrome/browser/ui/views/toolbar/toolbar_chip_button.cc
+@@ -3,6 +3,8 @@
+ // found in the LICENSE file.
+ 
+ #include "chrome/browser/ui/views/toolbar/toolbar_chip_button.h"
++
++#include <algorithm>
+ 
+ #include "chrome/browser/ui/layout_constants.h"
+ #include "chrome/browser/ui/views/chrome_layout_provider.h"
+@@ -49,11 +51,11 @@
+ 
+ void ToolbarChipButton::UpdateColorsAndInsets() {
+   const gfx::Insets target_insets = GetTargetInsets();
++  const gfx::Size target_size = GetTargetSize();
+   const int rounded_corner_radius = GetRoundedCornerRadius();
+ 
+   const auto* color_provider = GetColorProvider();
+   if (flat_edge_.has_value() && color_provider) {
+-    const gfx::Size target_size = GetTargetSize();
+     const int extra_height =
+         std::max(0, target_size.height() -
+                         GetLayoutConstant(LayoutConstant::kLocationBarHeight));
+@@ -93,9 +95,8 @@
+     SetBorder(views::CreateEmptyBorder(target_insets));
+   }
+ 
+-  // Update spacing on the outer-side of the label to match the current
+-  // corner radius.
+-  SetLabelSideSpacing(rounded_corner_radius / 2);
++  // Preserve the spacing from the original pill geometry.
++  SetLabelSideSpacing(std::min(target_size.width(), target_size.height()) / 4);
+ }
+ 
+ BEGIN_METADATA(ToolbarChipButton)
+--- a/chrome/browser/ui/views/toolbar/toolbar_ink_drop_util.cc
++++ b/chrome/browser/ui/views/toolbar/toolbar_ink_drop_util.cc
+@@ -41,7 +41,7 @@
+     rect.Inset(GetToolbarInkDropInsets(view));
+ 
+     const int radii = ChromeLayoutProvider::Get()->GetCornerRadiusMetric(
+-        views::Emphasis::kMaximum, rect.size());
++        views::Emphasis::kMedium, rect.size());
+ 
+     return SkPath::RRect(
+         SkRRect::MakeRectXY(gfx::RectToSkRect(rect), radii, radii));
