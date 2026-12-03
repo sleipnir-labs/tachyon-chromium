@@ -4,3 +4,6 @@ tachyon/003-square-location-bar.patch
 tachyon/004-square-omnibox-popup.patch
 tachyon/005-square-toolbar-buttons.patch
 tachyon/006-square-bookmark-buttons.patch
+tachyon/007-tachyon-colors.patch
+tachyon/008-vertical-tabs-default.patch
+tachyon/009-tachyon-icons.patch

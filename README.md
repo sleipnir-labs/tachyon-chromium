@@ -24,6 +24,15 @@ To retry a tag after fixing a patch, run **Check an ungoogled-chromium rebase** 
 
 Branding edits the English source strings. A changed message can fall back to English until its translations are updated.
 
+## Tachyon patch series
+
+The patches apply in the order recorded in [patches/series](patches/series).
+
+- `001`–`006` square off the toolbar, tabs, address bar, suggestions popup, toolbar buttons, and bookmark buttons.
+- `007` applies Tachyon's light and dark palettes to the browser chrome. Custom themes and high-contrast modes keep Chromium's own color handling.
+- `008` enables native vertical tabs by default and disables hover expansion by default. Regular tab rows are 34 DIP tall, and the collapsed rail is 52 DIP wide.
+- `009` redraws navigation, menu, bookmark, and tab icons with square caps.
+
 ## Local fallback
 
 On an x86-64 Linux machine, install Bash, curl, an authenticated GitHub CLI, Docker with Buildx, GNU tar, xz and standard GNU coreutils. Run from the checkout:

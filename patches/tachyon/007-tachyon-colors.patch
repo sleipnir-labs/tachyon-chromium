@@ -1,0 +1,153 @@
+# Add the system light and dark Tachyon palette after Chromium defaults.
+--- a/chrome/browser/ui/color/chrome_color_mixers.cc
++++ b/chrome/browser/ui/color/chrome_color_mixers.cc
+@@ -23,7 +23,12 @@
+ #include "chrome/browser/ui/color/omnibox_color_mixer.h"
+ #include "chrome/browser/ui/color/product_specifications_color_mixer.h"
+ #include "chrome/browser/ui/color/tab_strip_color_mixer.h"
++#include "third_party/skia/include/core/SkColor.h"
++#include "ui/color/color_id.h"
++#include "ui/color/color_mixer.h"
++#include "ui/color/color_provider.h"
+ #include "ui/color/color_provider_utils.h"
++#include "ui/color/color_recipe.h"
+ 
+ namespace {
+ 
+@@ -65,6 +70,125 @@
+ // .inc file serves to undefine the macros the first inclusion defined.
+ #include "ui/color/color_id_map_macros.inc"
+ 
++void AddTachyonColorMixer(ui::ColorProvider* provider,
++                          const ui::ColorProviderKey& key) {
++  // Some default mixers read theme properties directly, before the theme's
++  // own mixers are added. Leave those recipes intact for themed windows.
++  if (key.custom_theme ||
++      key.contrast_mode == ui::ColorProviderKey::ContrastMode::kHigh ||
++      key.forced_colors != ui::ColorProviderKey::ForcedColors::kNone) {
++    return;
++  }
++
++  const bool dark_mode =
++      key.color_mode == ui::ColorProviderKey::ColorMode::kDark;
++  const SkColor frame = dark_mode ? 0xFF121315 : 0xFFE6E8EA;
++  const SkColor field = dark_mode ? 0xFF0E0F11 : 0xFFF7F8F9;
++  const SkColor selected = dark_mode ? 0xFF202225 : 0xFFF7F8F9;
++  const SkColor hovered = dark_mode ? 0xFF1A1B1E : 0xFFDCDFE1;
++  const SkColor border = dark_mode ? 0xFF2E3033 : 0xFFC4C7CA;
++  const SkColor strong_border = dark_mode ? 0xFF404346 : 0xFFA2A5A8;
++  const SkColor text = dark_mode ? 0xFFEDEFF1 : 0xFF141619;
++  const SkColor secondary_text = dark_mode ? 0xFFABAEB3 : 0xFF4A4D51;
++  const SkColor disabled = dark_mode ? 0xFF7D8085 : 0xFF6E7176;
++  const SkColor accent = dark_mode ? 0xFFDE6829 : 0xFFA8481A;
++
++  ui::ColorMixer& mixer = provider->AddMixer();
++
++  // Both tab strip orientations use the browser frame for their backdrop.
++  mixer[ui::kColorFrameActive] = {frame};
++  mixer[ui::kColorFrameInactive] = {frame};
++  mixer[kColorTabBackgroundActiveFrameActive] = {selected};
++  mixer[kColorTabBackgroundActiveFrameInactive] = {selected};
++  mixer[kColorTabBackgroundInactiveFrameActive] = {frame};
++  mixer[kColorTabBackgroundInactiveFrameInactive] = {frame};
++  mixer[kColorTabBackgroundInactiveHoverFrameActive] = {hovered};
++  mixer[kColorTabBackgroundInactiveHoverFrameInactive] = {hovered};
++  mixer[kColorTabBackgroundSelectedFrameActive] = {selected};
++  mixer[kColorTabBackgroundSelectedFrameInactive] = {selected};
++  mixer[kColorTabBackgroundSelectedHoverFrameActive] = {selected};
++  mixer[kColorTabBackgroundSelectedHoverFrameInactive] = {selected};
++  mixer[kColorTabForegroundActiveFrameActive] = {text};
++  mixer[kColorTabForegroundActiveFrameInactive] = {text};
++  mixer[kColorTabForegroundInactiveFrameActive] = {secondary_text};
++  mixer[kColorTabForegroundInactiveFrameInactive] = {secondary_text};
++  mixer[kColorTabForegroundInactiveHoverFrameActive] = {text};
++  mixer[kColorTabForegroundInactiveHoverFrameInactive] = {text};
++  mixer[kColorTabDividerFrameActive] = {border};
++  mixer[kColorTabDividerFrameInactive] = {border};
++  mixer[kColorVerticalTabPinnedOutline] = {border};
++  mixer[kColorTabFocusRingActive] = {accent};
++  mixer[kColorTabFocusRingInactive] = {accent};
++  mixer[kColorTabCloseButtonFocusRingActive] = {accent};
++  mixer[kColorTabCloseButtonFocusRingInactive] = {accent};
++  mixer[kColorNewTabButtonFocusRing] = {accent};
++  mixer[kColorTabThrobber] = {accent};
++  mixer[kColorTabThrobberPreconnect] = {accent};
++
++  mixer[kColorToolbar] = {frame};
++  mixer[kColorToolbarText] = {text};
++  mixer[kColorToolbarTextDisabled] = {disabled};
++  mixer[kColorToolbarButtonText] = {text};
++  mixer[kColorToolbarButtonIcon] = {secondary_text};
++  mixer[kColorToolbarButtonIconDefault] = {secondary_text};
++  mixer[kColorToolbarButtonIconHovered] = {text};
++  mixer[kColorToolbarButtonIconPressed] = {text};
++  mixer[kColorToolbarButtonIconInactive] = {disabled};
++  mixer[kColorToolbarButtonIconDisabled] = {disabled};
++  mixer[kColorToolbarSeparator] = {border};
++  mixer[kColorToolbarSeparatorDefault] = {border};
++  mixer[kColorToolbarContentAreaSeparator] = {border};
++  mixer[kColorToolbarTopSeparatorFrameActive] = {border};
++  mixer[kColorToolbarTopSeparatorFrameInactive] = {border};
++  mixer[kColorToolbarExtensionSeparatorEnabled] = {border};
++
++  mixer[kColorLocationBarBackground] = {field};
++  mixer[kColorLocationBarBackgroundHovered] = {hovered};
++  mixer[kColorLocationBarBorder] = {border};
++  mixer[kColorLocationBarBorderOpaque] = {border};
++  mixer[kColorLocationBarBorderOnMismatch] = {strong_border};
++  mixer[kColorOmniboxText] = {text};
++  mixer[kColorOmniboxTextDimmed] = {secondary_text};
++  mixer[kColorOmniboxForegroundDisabled] = {disabled};
++  mixer[kColorOmniboxSelectionBackground] = {accent};
++  mixer[kColorOmniboxSelectionForeground] = {field};
++  mixer[kColorOmniboxResultsBackground] = {field};
++  mixer[kColorOmniboxResultsBackgroundHovered] = {hovered};
++  mixer[kColorOmniboxResultsBackgroundSelected] = {hovered};
++  mixer[kColorOmniboxResultsTextSelected] = {text};
++  mixer[kColorOmniboxResultsTextDimmed] = {secondary_text};
++  mixer[kColorOmniboxResultsTextDimmedSelected] = {secondary_text};
++  mixer[kColorOmniboxResultsFocusIndicator] = {accent};
++
++  mixer[kColorBookmarkBarBackground] = {frame};
++  mixer[kColorBookmarkBarForeground] = {text};
++  mixer[kColorBookmarkBarForegroundDisabled] = {disabled};
++  mixer[kColorBookmarkBarSeparator] = {border};
++  mixer[kColorBookmarkBarSeparatorChromeRefresh] = {border};
++  mixer[kColorSidePanelBackground] = {frame};
++  mixer[kColorSidePanelContentBackground] = {field};
++  mixer[kColorSidePanelContentAreaSeparator] = {border};
++  mixer[kColorSidePanelDivider] = {border};
++
++  mixer[ui::kColorMenuBackground] = {field};
++  mixer[ui::kColorMenuBorder] = {strong_border};
++  mixer[ui::kColorMenuButtonBackground] = {frame};
++  mixer[ui::kColorMenuButtonBackgroundSelected] = {hovered};
++  mixer[ui::kColorMenuSelectionBackground] = {hovered};
++  mixer[ui::kColorMenuItemBackgroundSelected] = {hovered};
++  mixer[ui::kColorMenuItemBackgroundHighlighted] = {hovered};
++  mixer[ui::kColorMenuItemForeground] = {text};
++  mixer[ui::kColorMenuItemForegroundSecondary] = {secondary_text};
++  mixer[ui::kColorMenuItemForegroundDisabled] = {disabled};
++  mixer[ui::kColorMenuItemForegroundSelected] = {text};
++  mixer[ui::kColorMenuIcon] = {secondary_text};
++  mixer[ui::kColorMenuIconDisabled] = {disabled};
++  mixer[ui::kColorMenuSeparator] = {border};
++  mixer[kColorAppMenuZoomSeparator] = {border};
++  mixer[ui::kColorFocusableBorderFocused] = {accent};
++  mixer[ui::kColorSeparator] = {border};
++}
++
+ }  // namespace
+ 
+ void AddChromeColorMixers(ui::ColorProvider* provider,
+@@ -85,8 +209,9 @@
+   AddMaterialSidePanelColorMixer(provider, key);
+   AddMaterialTabStripColorMixer(provider, key);
+ 
+-  // Must be the last one in order to override other mixer colors.
++  // Native colors take precedence over the cross-platform defaults.
+   AddNativeChromeColorMixer(provider, key);
++  AddTachyonColorMixer(provider, key);
+ 
+   if (key.custom_theme) {
+     key.custom_theme->AddColorMixers(provider, key);
