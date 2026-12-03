@@ -158,7 +158,7 @@ package() {
         chrome chrome_100_percent.pak chrome_200_percent.pak chrome_crashpad_handler
         chromedriver chrome-wrapper icudtl.dat libEGL.so libGLESv2.so libqt5_shim.so
         libqt6_shim.so libvk_swiftshader.so libvulkan.so.1 locales product_logo_48.png
-        resources.pak v8_context_snapshot.bin vk_swiftshader_icd.json xdg-mime xdg-settings
+        resources.pak v8_context_snapshot.bin vk_swiftshader_icd.json
     )
     [[ -x $output/chrome && -x $output/chromedriver ]]
     mkdir -p "$root/dist"
